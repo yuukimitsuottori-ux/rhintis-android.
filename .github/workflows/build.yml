@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -55,19 +58,48 @@ jobs:
         working-directory: ${{ steps.proj.outputs.dir }}
         run: bash setup-android.sh
 
+      # Kalau secret KEYSTORE_BASE64 & KEYSTORE_PASSWORD ada -> APK rilis bertanda tangan; kalau tidak -> APK debug
       - name: Build APK
         working-directory: ${{ steps.proj.outputs.dir }}/android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
-
-      # Ganti nama app-debug.apk menjadi nama aplikasi
-      - name: Beri nama APK
-        working-directory: ${{ steps.proj.outputs.dir }}
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk Battle-Of-Rhintis.apk
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "Mode: rilis (bertanda tangan)"
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/rhintis.jks"
+            export KEYSTORE_FILE="$RUNNER_TEMP/rhintis.jks"
+            ./gradlew assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk ../Battle-Of-Rhintis.apk
+          else
+            echo "Mode: debug (secret kunci belum diisi)"
+            ./gradlew assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk ../Battle-Of-Rhintis.apk
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
           name: Battle-Of-Rhintis-APK
           path: ${{ steps.proj.outputs.dir }}/Battle-Of-Rhintis.apk
           if-no-files-found: error
+
+      # Halaman unduhan publik: satu link langsung ke APK (tanpa zip)
+      - name: Terbitkan ke Releases
+        if: github.ref == 'refs/heads/main'
+        working-directory: ${{ steps.proj.outputs.dir }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sum=$(sha256sum Battle-Of-Rhintis.apk | cut -d' ' -f1)
+          {
+            echo 'Game buatan sendiri: **Battle Of Rhintis** (Android, mode landscape).'
+            echo
+            echo '**Cara pasang:** unduh `Battle-Of-Rhintis.apk`, buka, lalu izinkan "Install dari sumber ini" jika diminta.'
+            echo
+            echo 'Jika muncul peringatan *aplikasi tidak dikenal* dari Play Protect, itu muncul untuk semua aplikasi di luar Play Store. Pilih **Install saja**.'
+            echo
+            echo "SHA-256: \`$sum\`"
+          } > notes.md
+          gh release delete terbaru --cleanup-tag --yes --repo "$GITHUB_REPOSITORY" || true
+          gh release create terbaru Battle-Of-Rhintis.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Battle Of Rhintis - unduhan terbaru" --notes-file notes.md
