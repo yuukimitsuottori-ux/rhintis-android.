@@ -92,7 +92,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sum=$(sha256sum Battle-Of-Rhintis.apk | cut -d' ' -f1)
+          ver=$(tr -d ' \r\n' < VERSION 2>/dev/null || echo 1.0)
           {
+            echo "Versi **$ver**"
+            echo
             echo 'Game buatan sendiri: **Battle Of Rhintis** (Android, mode landscape).'
             echo
             echo '**Cara pasang:** unduh `Battle-Of-Rhintis.apk`, buka, lalu izinkan "Install dari sumber ini" jika diminta.'
@@ -102,4 +105,4 @@ jobs:
             echo "SHA-256: \`$sum\`"
           } > notes.md
           gh release delete terbaru --cleanup-tag --yes --repo "$GITHUB_REPOSITORY" || true
-          gh release create terbaru Battle-Of-Rhintis.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Battle Of Rhintis - unduhan terbaru" --notes-file notes.md
+          gh release create terbaru Battle-Of-Rhintis.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Battle Of Rhintis v$ver - unduhan terbaru" --notes-file notes.md
