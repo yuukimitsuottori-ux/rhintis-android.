@@ -66,6 +66,10 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
+          # SEMENTARA (hanya branch uji): kunci sekali pakai untuk menguji jalur rilis
+          keytool -genkeypair -keystore "$RUNNER_TEMP/t.jks" -alias rhintis -keyalg RSA -keysize 2048 -validity 100 -storepass testpass123 -keypass testpass123 -dname "CN=test"
+          export KEYSTORE_PASSWORD=testpass123
+          KEYSTORE_BASE64=$(base64 -w0 "$RUNNER_TEMP/t.jks")
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "Mode: rilis (bertanda tangan)"
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/rhintis.jks"
