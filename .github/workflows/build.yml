@@ -10,21 +10,36 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Kalau proyek di-upload sebagai file .zip, ekstrak dulu
+      - name: Ekstrak zip proyek (jika ada)
+        run: |
+          if [ -z "$(find . -name capacitor.config.json -not -path '*/node_modules/*' | head -n 1)" ]; then
+            z=$(find . -maxdepth 2 -iname '*.zip' -not -path './.git/*' | head -n 1)
+            if [ -n "$z" ]; then
+              echo "Mengekstrak $z"
+              unzip -q -o "$z" -d .
+            fi
+          fi
+
+      # Cari folder proyek otomatis (root repo, atau subfolder seperti BBOR/)
       - name: Cari folder proyek
         id: proj
         run: |
-          f=$(find . -name capacitor.config.json -not -path '*/node_modules/*' -not -path '*/android/*' | head -n 1)
+          f=$(find . -name capacitor.config.json \
+                -not -path '*/node_modules/*' \
+                -not -path '*/android/*' | head -n 1)
           if [ -z "$f" ]; then
-            echo "::error::capacitor.config.json tidak ditemukan"
+            echo "::error::capacitor.config.json tidak ditemukan. Isi repo:"
             find . -maxdepth 2 -not -path './.git/*' | head -50
             exit 1
           fi
           dir=$(dirname "$f")
           if [ ! -f "$dir/setup-android.sh" ]; then
-            echo "::error::setup-android.sh tidak ada di $dir"
+            echo "::error::setup-android.sh tidak ada di $dir. Isi folder:"
             ls -la "$dir"
             exit 1
           fi
+          echo "Folder proyek: $dir"
           echo "dir=$dir" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v4
